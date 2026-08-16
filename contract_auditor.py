@@ -1,6 +1,6 @@
+from google import genai
 import docx
 from fpdf import FPDF
-import google.generativeai as genai
 import io
 import pypdf
 from pypdf import PdfReader
@@ -13,8 +13,8 @@ st.set_page_config(
     layout="wide",
 )
 
-# إعداد مفتاح الـ API
-genai.configure(api_key="AQ.Ab8RN6KGrVTWQAnZFqtyh0Tzv2b0ckKC-prbULKT79coQ0Cg")
+# إعداد العميل بالطريقة الحديثة
+client = genai.Client(api_key="")
 
 # --- الشريط الجانبي (Sidebar) ---
 with st.sidebar:
@@ -53,53 +53,54 @@ def extract_text_from_file(uploaded_file):
 def create_pdf_report(summary_text, detail_text):
     pdf = FPDF()
     pdf.add_page()
-    
-    # إضافة عنوان احترافي
     pdf.set_font("Arial", 'B', 16)
     pdf.cell(0, 10, txt="Contract Audit Report", ln=True, align='C')
     pdf.ln(10)
-    
-    # قسم الملخص الجوهري
     pdf.set_font("Arial", 'B', 14)
     pdf.cell(0, 10, txt="Summary of Key Terms", ln=True)
     pdf.set_font("Arial", size=11)
     pdf.multi_cell(0, 8, txt=summary_text.encode("latin-1", "replace").decode("latin-1"))
     pdf.ln(5)
-    
-    # قسم التقرير المفصل
     pdf.set_font("Arial", 'B', 14)
     pdf.cell(0, 10, txt="Detailed Legal Audit", ln=True)
     pdf.set_font("Arial", size=11)
     pdf.multi_cell(0, 8, txt=detail_text.encode("latin-1", "replace").decode("latin-1"))
-    
     return pdf.output(dest="S").encode("latin-1")
 
 if uploaded_file is not None:
   st.info(f"📄 تم رفع الملف بنجاح: **{uploaded_file.name}**")
 
   if st.button("🚀 ابدأ التحليل الاحترافي", type="primary"):
-    with st.spinner("⏳ جاري التحليل واستخراج البنود الجوهرية..."):
-      text = extract_text_from_file(uploaded_file)
-      model = genai.GenerativeModel("gemini-1.5-flash")
-      
-      # استخراج البنود الجوهرية
-      summary_request = model.generate_content(f"استخرج أهم 5 بنود في العقد (اسم الطرفين، المدة، القيمة، شرط الإنهاء، الالتزامات) وضعها في جدول بالعربية:\n\n{text}")
-      
-      # استخراج التقرير المفصل
-      report = model.generate_content(f"حلل العقد التالي بدقة، وحدد المخاطر والثغرات القانونية، وقدم تقريراً مفصلاً ومنسقاً بالعربية:\n\n{text}")
+    # حماية إضافية (Try-Except) لكي لا تظهر شاشة أخطاء برمجية للعميل أبداً
+    try:
+      with st.spinner("⏳ جاري التحليل واستخراج البنود الجوهرية..."):
+        text = extract_text_from_file(uploaded_file)
+        
+        # استخدام الموديل المستقر والمثبت رسمياً
+        summary_request = client.models.generate_content(
+            model="gemini-1.5-flash",
+            contents=f"استخرج أهم 5 بنود في العقد (اسم الطرفين، المدة، القيمة، شرط الإنهاء، الالتزامات) وضعها في جدول بالعربية:\n\n{text}"
+        )
+        
+        report = client.models.generate_content(
+            model="gemini-1.5-flash",
+            contents=f"حلل العقد التالي بدقة، وحدد المخاطر والثغرات القانونية، وقدم تقريراً مفصلاً ومنسقاً بالعربية:\n\n{text}"
+        )
 
-      st.markdown("---")
-      st.subheader("📊 ملخص البنود الجوهرية:")
-      st.markdown(summary_request.text)
-      
-      st.markdown("---")
-      st.subheader("📋 التقرير القانوني المفصل:")
-      st.markdown(report.text)
+        st.markdown("---")
+        st.subheader("📊 ملخص البنود الجوهرية:")
+        st.markdown(summary_request.text)
+        
+        st.markdown("---")
+        st.subheader("📋 التقرير القانوني المفصل:")
+        st.markdown(report.text)
 
-      st.markdown("---")
-      st.download_button(
-          label="📥 تحميل التقرير الرسمي (PDF)",
-          data=create_pdf_report(summary_request.text, report.text),
-          file_name="Contract_Audit_Report.pdf",
-          mime="application/pdf",
-      )
+        st.markdown("---")
+        st.download_button(
+            label="📥 تحميل التقرير الرسمي (PDF)",
+            data=create_pdf_report(summary_request.text, report.text),
+            file_name="Contract_Audit_Report.pdf",
+            mime="application/pdf",
+        )
+    except Exception as e:
+      st.error("⚠️ حدث خطأ أثناء الاتصال بخدمة الذكاء الاصطناعي. يرجى المحاولة مرة أخرى لاحقاً.")
